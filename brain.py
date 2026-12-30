@@ -115,9 +115,9 @@ def ollama_settings(config=None):
 
 def ollama_status():
     """(chal_raha_hai, model_install_hai, model_naam) - GUI status ke liye."""
-    import requests
     model, url = ollama_settings()
     try:
+        import requests
         r = requests.get(url + "/api/tags", timeout=2)
         r.raise_for_status()
         names = [m.get("name", "") for m in r.json().get("models", [])]
