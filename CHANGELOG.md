@@ -3,6 +3,23 @@
 All notable changes to Faizi Offline are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.0] - 2026-12-30
+
+### Added
+- Camera vision (webcam photo understood by the local vision model,
+  never saved/uploaded) with a Camera button.
+- Permanent memory (`faizi_memory.json`): "yaad rakho ..." facts are
+  remembered across restarts and used in replies.
+- Reminders with spoken alerts ("10 minute baad remind karo ...").
+- Local website generation: describe a site, Faizi writes a complete
+  HTML page to `~/FaiziWebsites/` and opens it.
+- News headlines from BBC Urdu/English RSS on request.
+- New PC actions behind the confirmation gate: WhatsApp chat with
+  pre-written message (user presses Send), laptop brightness control,
+  file rename/move/search.
+- Extras unit tests (27 tests total); `opencv-python-headless` added to
+  requirements for the camera.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added

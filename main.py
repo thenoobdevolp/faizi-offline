@@ -17,6 +17,7 @@ import tkinter as tk
 from tkinter import scrolledtext
 
 import brain
+import faizi_extras
 import focus_guard
 import i18n
 import pc_control
@@ -43,6 +44,8 @@ QUICK_COMMANDS = [
     ("📁 Downloads", "open downloads"),
     ("👁 See my screen", "screen par kya hai, dekho"),
     ("📚 Assignment help", "mujhe assignment mein madad chahiye"),
+    ("📰 News", "aaj ki khabrein sunao"),
+    ("🌐 Website banao", "ek restaurant ki website banao"),
 ]
 
 CHARACTERS = [
@@ -292,6 +295,10 @@ class FaiziApp:
                 self._last_telemetry = time.time()
                 self._update_telemetry()
             self._focus_tick()
+            for item in faizi_extras.due_reminders():
+                message = f"⏰ Reminder: {item['message']}"
+                self.say("faizi", message)
+                self._speak(message)
         except tk.TclError:
             return
         self.root.after(500, self._animate)
@@ -478,6 +485,11 @@ class FaiziApp:
                   padx=12, pady=7,
                   command=lambda: self.send("screen par kya hai, dekho")
                   ).pack(side="left", padx=(0, 6))
+        tk.Button(bottom, text="📷 Camera", font=(FONT, 11, "bold"),
+                  bg=PANEL2, fg=CYAN, activebackground=PANEL, relief="flat",
+                  padx=12, pady=7,
+                  command=lambda: self.send("camera se dekho, saamne kya hai")
+                  ).pack(side="left", padx=(0, 6))
         self.mic_btn = tk.Button(bottom, text=self.t("mic"),
                                  font=(FONT, 11, "bold"), bg=PANEL2, fg=CYAN,
                                  activebackground=PANEL, relief="flat",
@@ -538,7 +550,46 @@ class FaiziApp:
         self._set_pill(self.t("thinking"), AMBER)
         self.status.configure(text=self.t("thinking"))
         low = text.lower()
-        if "screen" in low and any(w in low for w in
+        special = None
+        if low.startswith(("yaad rakho", "remember")):
+            fact = text.split(" ", 2)[-1] if low.startswith("yaad") else \
+                text.split(" ", 1)[-1]
+            faizi_extras.remember(fact)
+            special = f"Yaad kar liya: {fact}"
+        elif any(w in low for w in ("kya yaad hai", "what do you remember")):
+            facts = faizi_extras.memories()
+            special = ("Mujhe ye yaad hai:\n- " + "\n- ".join(facts)
+                       if facts else "Abhi kuch yaad nahi. Bolo: "
+                                     "'yaad rakho mera naam ...'")
+        elif "remind" in low or "yaad dila" in low:
+            parsed = faizi_extras.parse_reminder(text)
+            if parsed:
+                seconds, message = parsed
+                faizi_extras.add_reminder(seconds, message)
+                special = (f"Reminder laga diya: {seconds // 60} minute "
+                           f"baad '{message}' yaad dilaunga.")
+            else:
+                special = ("Aise bolo: '10 minute baad remind karo "
+                           "paani peena hai'")
+        if special:
+            self.busy = False
+            self._set_pill(self.t("ready"), GREEN)
+            self.say("faizi", special)
+            self._speak(special)
+            return
+        if "camera" in low and any(w in low for w in
+                                   ("dekho", "kya", "see", "look")):
+            threading.Thread(target=self._work_camera, args=(text,),
+                             daemon=True).start()
+        elif ("website banao" in low or "website bana do" in low
+              or "make a website" in low or "create a website" in low):
+            threading.Thread(target=self._work_website, args=(text,),
+                             daemon=True).start()
+        elif any(w in low for w in ("news", "khabrein", "khabren",
+                                    "headlines")):
+            threading.Thread(target=self._work_news, args=(text,),
+                             daemon=True).start()
+        elif "screen" in low and any(w in low for w in
                                    ("dekho", "kya", "what", "see", "look",
                                     "error", "samjhao", "explain")):
             threading.Thread(target=self._work_screen, args=(text,),
@@ -573,6 +624,46 @@ class FaiziApp:
         except Exception as exc:
             self.events.put(("sys", f"Error: {exc}"))
         finally:
+            self.events.put(("done",
+                             brain.status_line(i18n.status_lang(self.lang))))
+
+    def _finish_work(self, reply):
+        self.events.put(("reply", reply))
+        self.events.put(("done",
+                         brain.status_line(i18n.status_lang(self.lang))))
+
+    def _work_camera(self, question):
+        try:
+            self._finish_work(faizi_extras.ask_camera(question))
+        except Exception as exc:
+            self.events.put(("sys", f"Camera nahi dekh saka: {exc}"))
+            self.events.put(("done",
+                             brain.status_line(i18n.status_lang(self.lang))))
+
+    def _work_website(self, text):
+        try:
+            self.events.put(("sys", "Website bana raha hun, thoda time "
+                                    "lagega..."))
+            path = faizi_extras.generate_website(text)
+            import webbrowser
+            webbrowser.open(path.as_uri())
+            self._finish_work(f"Website bana di aur browser mein khol di: "
+                              f"{path}")
+        except Exception as exc:
+            self.events.put(("sys", f"Website nahi bani: {exc}"))
+            self.events.put(("done",
+                             brain.status_line(i18n.status_lang(self.lang))))
+
+    def _work_news(self, text):
+        try:
+            lang = "ur" if any(w in text.lower() for w in
+                               ("khabr", "urdu")) else "en"
+            titles = faizi_extras.news_headlines(lang=lang)
+            self._finish_work("Aaj ki bari khabrein:\n• "
+                              + "\n• ".join(titles))
+        except Exception as exc:
+            self.events.put(("sys", f"News nahi mili (internet chahiye): "
+                                    f"{exc}"))
             self.events.put(("done",
                              brain.status_line(i18n.status_lang(self.lang))))
 

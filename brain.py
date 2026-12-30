@@ -51,6 +51,11 @@ Actions ki list (jo chahiye wohi rakho, na chahiye to khaali list):
 - {"type":"set_clipboard","text":"..."} / {"type":"get_clipboard"}
 - {"type":"run_command","command":"..."}  (sirf jab koi aur action kaam na kare)
 - {"type":"delete_path","path":"..."}
+- {"type":"brightness","action":"up|down"} ya {"type":"brightness","level":70}
+- {"type":"whatsapp","phone":"923001234567","message":"..."}
+- {"type":"rename_path","path":"...","new_name":"..."}
+- {"type":"move_path","path":"...","destination":"Documents"}
+- {"type":"search_files","query":"resume"}
 - {"type":"wait","seconds":2}
 
 Rules:
@@ -249,7 +254,16 @@ def ask(user_text, history=None):
             return {"reply": local[0], "actions": local[1], "source": "local"}
 
     try:
-        raw = _call_ollama(history, user_text)
+        try:
+            import faizi_extras
+            facts = faizi_extras.memories()
+        except Exception:
+            facts = []
+        enriched = user_text
+        if facts:
+            enriched = ("(Tumhein user ke baare mein ye yaad hai: "
+                        + "; ".join(facts[-20:]) + ")\n" + user_text)
+        raw = _call_ollama(history, enriched)
         reply, actions = parse_reply(raw)
         return {"reply": reply, "actions": actions, "source": "ollama"}
     except Exception as exc:

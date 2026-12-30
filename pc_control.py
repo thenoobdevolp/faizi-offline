@@ -25,12 +25,13 @@ ALLOWED_ACTIONS = {
     "create_folder", "create_note", "type_text", "press_keys", "screenshot",
     "volume", "media", "lock_pc", "sleep_pc", "shutdown", "restart",
     "cancel_shutdown", "system_info", "set_clipboard", "get_clipboard",
-    "run_command", "delete_path", "wait", "none",
+    "run_command", "delete_path", "wait", "none", "brightness",
+    "whatsapp", "rename_path", "move_path", "search_files",
 }
 
 NEEDS_CONFIRM = {"shutdown", "restart", "sleep_pc", "close_app",
                  "run_command", "delete_path", "type_text", "press_keys",
-                 "lock_pc"}
+                 "lock_pc", "whatsapp", "rename_path", "move_path"}
 
 # run_command mein ye patterns kabhi allow nahi, confirm ke baad bhi nahi.
 BLOCKED_COMMAND_PATTERNS = [
@@ -115,6 +116,14 @@ def describe(action):
         return f"Ye keys dabaun: {action.get('keys', '')}?"
     if t == "lock_pc":
         return "PC lock kar dun?"
+    if t == "whatsapp":
+        return (f"WhatsApp par {action.get('phone', '')} ko ye message "
+                f"bhejne ke liye chat kholun?\n\n{action.get('message', '')}"
+                "\n\n(Send tum khud dabao ge)")
+    if t == "rename_path":
+        return f"'{action.get('path', '')}' ka naam '{action.get('new_name', '')}' kar dun?"
+    if t == "move_path":
+        return f"'{action.get('path', '')}' ko '{action.get('destination', '')}' mein move kar dun?"
     if t == "delete_path":
         return f"'{action.get('path', '')}' Recycle Bin mein bhej dun?"
     return f"{t} kar dun?"
@@ -371,6 +380,14 @@ def _execute_inner(t, a):
         return Result(r.returncode == 0,
                       out or f"Command chal gayi (code {r.returncode}).")
 
+    if t == "whatsapp":
+        return (f"WhatsApp par {action.get('phone', '')} ko ye message "
+                f"bhejne ke liye chat kholun?\n\n{action.get('message', '')}"
+                "\n\n(Send tum khud dabao ge)")
+    if t == "rename_path":
+        return f"'{action.get('path', '')}' ka naam '{action.get('new_name', '')}' kar dun?"
+    if t == "move_path":
+        return f"'{action.get('path', '')}' ko '{action.get('destination', '')}' mein move kar dun?"
     if t == "delete_path":
         path = Path(str(a.get("path", ""))).expanduser()
         if not path.exists():
@@ -385,6 +402,88 @@ def _execute_inner(t, a):
         except ImportError:
             return Result(False, "Delete ke liye send2trash chahiye. setup.bat chalao.")
         return Result(True, f"Recycle Bin mein bhej diya: {path.name}")
+
+
+    if t == "brightness":
+        if not IS_WINDOWS:
+            return Result(False, "Brightness sirf Windows laptop par chalti hai.")
+        level = a.get("level")
+        direction = str(a.get("action", "")).lower()
+        if level is None:
+            current = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 "(Get-WmiObject -Namespace root/WMI -Class "
+                 "WmiMonitorBrightness).CurrentBrightness"],
+                capture_output=True, text=True)
+            try:
+                level = int(current.stdout.strip().splitlines()[0])
+            except Exception:
+                return Result(False, "Brightness parh nahi saka "
+                                     "(desktop monitor par ye nahi chalta).")
+            level += 20 if direction == "up" else -20
+        level = max(0, min(100, int(level)))
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "(Get-WmiObject -Namespace root/WMI -Class "
+             "WmiMonitorBrightnessMethods).WmiSetBrightness(1,"
+             f"{level})"], capture_output=True, text=True)
+        if r.returncode == 0:
+            return Result(True, f"Brightness {level}% kar di.")
+        return Result(False, "Brightness change nahi hui.")
+
+    if t == "whatsapp":
+        phone = re.sub(r"\D", "", str(a.get("phone", "")))
+        message = str(a.get("message", "")).strip()
+        if not phone:
+            return Result(False, "WhatsApp number batao (country code ke saath).")
+        url = (f"https://web.whatsapp.com/send?phone={phone}"
+               f"&text={urllib.parse.quote(message)}")
+        webbrowser.open(url)
+        return Result(True, "WhatsApp chat khol di hai, message likha hua "
+                            "hai — Send tum khud dabao.")
+
+    if t in ("rename_path", "move_path"):
+        source = Path(str(a.get("path", ""))).expanduser()
+        if not source.is_absolute():
+            source = HOME / "Desktop" / source
+        if not source.exists():
+            return Result(False, f"File/folder nahi mila: {source}")
+        if t == "rename_path":
+            new_name = re.sub(r'[\\/:*?"<>|]', "",
+                              str(a.get("new_name", ""))).strip()
+            if not new_name:
+                return Result(False, "Naya naam batao.")
+            destination = source.with_name(new_name)
+        else:
+            destination = Path(str(a.get("destination", ""))).expanduser()
+            if not destination.is_absolute():
+                destination = HOME / destination
+            destination.mkdir(parents=True, exist_ok=True)
+            destination = destination / source.name
+        if destination.exists():
+            return Result(False, f"Wahan pehle se hai: {destination.name}")
+        shutil.move(str(source), str(destination))
+        return Result(True, f"Ho gaya: {destination}")
+
+    if t == "search_files":
+        query = str(a.get("query", "")).strip().lower()
+        if not query:
+            return Result(False, "Kya search karun?")
+        found = []
+        for folder in (HOME / "Desktop", HOME / "Documents",
+                       HOME / "Downloads", HOME / "Pictures"):
+            if not folder.exists():
+                continue
+            for path in folder.rglob("*"):
+                if query in path.name.lower():
+                    found.append(str(path))
+                    if len(found) >= 10:
+                        break
+            if len(found) >= 10:
+                break
+        if not found:
+            return Result(False, f"'{query}' naam ki koi file nahi mili.")
+        return Result(True, "Ye mili hain:\n" + "\n".join(found))
 
     if t == "wait":
         seconds = max(0, min(float(a.get("seconds", 1)), 10))

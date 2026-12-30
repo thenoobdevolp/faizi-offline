@@ -4,7 +4,7 @@
 
 Faizi listens (or reads what you type), understands commands in **English and Roman Urdu**, and controls your PC: opens apps and websites, searches YouTube/Google, takes screenshots, adjusts volume, saves notes, and more. The "brain" is a local LLM running on your own machine through [Ollama](https://ollama.com), speech recognition runs locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), and replies can be spoken back with offline text-to-speech.
 
-> **Status: early / testing stage (v0.4.0).** Faizi is a young personal project being opened up for testing and feedback. Expect rough edges, especially around microphone setup and voice recognition on different hardware. Bug reports are very welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+> **Status: early / testing stage (v0.5.0).** Faizi is a young personal project being opened up for testing and feedback. Expect rough edges, especially around microphone setup and voice recognition on different hardware. Bug reports are very welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ![Faizi chat GUI](docs/gui-chat.png)
 
@@ -23,6 +23,12 @@ Faizi listens (or reads what you type), understands commands in **English and Ro
 - **Jarvis-style HUD interface with proper Japanese anime characters** — a dark orange HUD (live CPU/RAM/time telemetry) with 5 detailed anime characters to choose from (2 male, 3 female: Faizi, Sakura, Cyber, Neko, Yuki). Click one on the Character screen and Faizi becomes that character; your choice is saved.
 - **Study/Focus mode** — start a 25-minute focus session and Faizi watches the active window (locally, only during focus mode). Open YouTube, Instagram, a game, or another distraction and Faizi warns you out loud, escalating each time; in strict mode it closes the distraction window after three warnings.
 - **Screen vision** — press the Screen button or ask "screen par kya hai, dekho" and Faizi looks at your screen with a local vision model (`qwen2.5vl:3b`, downloaded during setup) and answers about what it sees — errors, assignments, anything. The screenshot never leaves your PC.
+- **Camera vision** — press the Camera button or say "camera se dekho" and Faizi looks through your webcam with the local vision model (photo is never saved or uploaded).
+- **Permanent memory** — say "yaad rakho mera naam ..." and Faizi remembers it across restarts; ask "kya yaad hai" anytime.
+- **Reminders** — "10 minute baad remind karo paani peena hai" and Faizi speaks the reminder when due.
+- **Website generation** — "ek restaurant ki website banao" and Faizi generates a complete website locally and opens it in your browser.
+- **News headlines** — "aaj ki khabrein sunao" for BBC Urdu/English headlines (internet only for this command).
+- **WhatsApp, brightness, file tools** — open a WhatsApp chat with the message pre-written (you press Send), control laptop brightness, and rename/move/search files, all behind the confirmation gate.
 - **18 languages, English first** — switch the whole interface from the sidebar: English, Roman Urdu, Urdu, Hindi, Punjabi, Arabic, Bengali, Indonesian, Spanish, French, German, Portuguese, Russian, Turkish, Chinese, Japanese, Korean, Italian. Faizi also replies in the language you speak or type, and the voice-recognition language follows your selection.
 - **One-click setup inside the GUI** — the Setup screen checks Python, packages, Ollama, the AI model, voice model, and microphone, then downloads and installs everything itself with a progress bar. No separate setup scripts to run.
 - **English + Roman Urdu commands** — e.g. `open notepad`, `Chrome kholo`, `awaz barhao` (volume up), `screenshot lo`.

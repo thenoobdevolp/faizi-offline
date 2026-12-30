@@ -191,3 +191,40 @@ class TestI18n(unittest.TestCase):
         self.assertEqual(i18n.get("ur-roman", "ready"), "Ready")
         self.assertTrue(i18n.get("ja", "setup_desc"))  # English fallback
         self.assertEqual(len(i18n.LANGUAGES), 18)
+
+
+class TestExtras(unittest.TestCase):
+    def test_memory_and_reminders(self):
+        import tempfile
+        from pathlib import Path
+        import faizi_extras
+        with tempfile.TemporaryDirectory() as tmp:
+            mem = Path(tmp) / "mem.json"
+            faizi_extras.remember("mera naam Faizan hai", path=mem)
+            faizi_extras.remember("mera naam Faizan hai", path=mem)
+            self.assertEqual(faizi_extras.memories(path=mem),
+                             ["mera naam Faizan hai"])
+            rem = Path(tmp) / "rem.json"
+            faizi_extras.add_reminder(60, "paani peena", path=rem, now=1000)
+            self.assertEqual(faizi_extras.due_reminders(path=rem, now=1050),
+                             [])
+            due = faizi_extras.due_reminders(path=rem, now=1061)
+            self.assertEqual(due[0]["message"], "paani peena")
+
+    def test_parse_reminder(self):
+        import faizi_extras
+        seconds, message = faizi_extras.parse_reminder(
+            "10 minute baad remind karo paani peena hai")
+        self.assertEqual(seconds, 600)
+        self.assertIn("paani", message)
+
+    def test_new_actions_need_confirm(self):
+        import pc_control
+        for action in ({"type": "whatsapp", "phone": "923001234567",
+                        "message": "hi"},
+                       {"type": "rename_path", "path": "a.txt",
+                        "new_name": "b.txt"},
+                       {"type": "move_path", "path": "a.txt",
+                        "destination": "Documents"}):
+            result = pc_control.execute(action, confirm_fn=lambda d: False)
+            self.assertFalse(result.ok)
