@@ -1,0 +1,30 @@
+# Local config (created by setup.bat from config.example.txt)
+config.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# PyInstaller build output
+dist/
+build/
+*.spec.bak
+
+# Downloaded AI models / caches
+models/
+*.bin
+*.gguf
+
+# Logs and local data
+*.log
+Faizi Notes/
+Faizi Screenshots/
+
+# OS / editor noise
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/

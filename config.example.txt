@@ -1,0 +1,20 @@
+# Faizi OFFLINE settings. Koi API key nahi chahiye.
+# setup.bat is file ki copy config.txt bana deta hai.
+
+# Local LLM model (Ollama). RAM ke hisaab se chuno:
+#   8 GB RAM  -> llama3.2:3b   (2.0 GB download, tez)
+#   16 GB RAM -> qwen3:4b      (2.5 GB download, Roman Urdu behtar)
+#   16 GB + GPU -> qwen3:8b    (5.2 GB, sab se samajhdar)
+# Model badlo to pehle PowerShell mein chalao: ollama pull <model>
+OLLAMA_MODEL=qwen3:4b
+
+# Ollama ka local address. Aam tor par yehi rehta hai, mat badlo.
+OLLAMA_URL=http://localhost:11434
+
+# Mic sunne wala Whisper model (offline):
+#   tiny = sab se tez, kam sahi | base = darmiyana (recommended)
+#   small = zyada sahi, slow (486 MB)
+WHISPER_MODEL=base
+
+# Mic ki zuban: en (English commands, sab se sahi), ur (Urdu), auto
+VOICE_LANG=en
