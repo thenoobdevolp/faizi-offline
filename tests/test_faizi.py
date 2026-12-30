@@ -133,3 +133,40 @@ class TestSystemInfo(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSetupManager(unittest.TestCase):
+    def test_recommended_model_by_ram(self):
+        import setup_manager
+        self.assertEqual(setup_manager.recommended_model(8), "llama3.2:3b")
+        self.assertEqual(setup_manager.recommended_model(16), "qwen3:4b")
+
+    def test_parse_pull_line(self):
+        import setup_manager
+        status, pct = setup_manager.parse_pull_line(
+            '{"status":"downloading","total":200,"completed":50}')
+        self.assertEqual((status, pct), ("downloading", 25))
+        self.assertEqual(setup_manager.parse_pull_line("not json"),
+                         (None, None))
+
+    def test_write_config_keeps_other_settings(self):
+        import tempfile
+        from pathlib import Path
+        import setup_manager
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "config.txt").write_text(
+                "OLLAMA_MODEL=old\nVOICE_LANG=ur\n", encoding="utf-8")
+            setup_manager.write_config("qwen3:4b", base=tmp)
+            text = Path(tmp, "config.txt").read_text(encoding="utf-8")
+            self.assertIn("OLLAMA_MODEL=qwen3:4b", text)
+            self.assertIn("VOICE_LANG=ur", text)
+
+    def test_check_all_shape(self):
+        import setup_manager
+        checks = setup_manager.check_all()
+        keys = [c["key"] for c in checks]
+        self.assertEqual(keys, ["python", "core", "voice",
+                                "ollama", "model", "mic"])
+        for check in checks:
+            self.assertIn("ok", check)
+            self.assertIn("detail", check)

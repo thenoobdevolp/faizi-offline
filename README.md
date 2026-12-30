@@ -4,7 +4,11 @@
 
 Faizi listens (or reads what you type), understands commands in **English and Roman Urdu**, and controls your PC: opens apps and websites, searches YouTube/Google, takes screenshots, adjusts volume, saves notes, and more. The "brain" is a local LLM running on your own machine through [Ollama](https://ollama.com), speech recognition runs locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), and replies can be spoken back with offline text-to-speech.
 
-> **Status: early / testing stage (v0.1.0, unreleased).** Faizi is a young personal project being opened up for testing and feedback. Expect rough edges, especially around microphone setup and voice recognition on different hardware. Bug reports are very welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+> **Status: early / testing stage (v0.2.0).** Faizi is a young personal project being opened up for testing and feedback. Expect rough edges, especially around microphone setup and voice recognition on different hardware. Bug reports are very welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+![Faizi chat GUI](docs/gui-chat.png)
+
+![Faizi one-click setup screen](docs/gui-setup.png)
 
 ## Why offline?
 
@@ -14,7 +18,8 @@ Faizi listens (or reads what you type), understands commands in **English and Ro
 
 ## Features
 
-- **Type or talk** — a simple chat window with a Mic button, optional spoken replies, and an optional wake word ("Faizi, open Chrome").
+- **Graphical interface** — a dark, modern GUI with sidebar, chat bubbles, quick-command buttons, settings toggles, and a status indicator. Type or talk with the Mic button; optional spoken replies and wake word ("Faizi, open Chrome").
+- **One-click setup inside the GUI** — the Setup screen checks Python, packages, Ollama, the AI model, voice model, and microphone, then downloads and installs everything itself with a progress bar. No separate setup scripts to run.
 - **English + Roman Urdu commands** — e.g. `open notepad`, `Chrome kholo`, `awaz barhao` (volume up), `screenshot lo`.
 - **Fast local rules** — common commands (open/close apps and folders, volume, media keys, screenshot, lock, shutdown/restart, time/date, notes, web/YouTube search) run instantly without waiting for the LLM.
 - **Local LLM for everything else** — questions and multi-step requests ("…aur phir…" / "…and then…") go to your Ollama model, which replies and can chain several PC actions in order.
@@ -42,14 +47,12 @@ Faizi listens (or reads what you type), understands commands in **English and Ro
 
 ## Install
 
-1. Install **Python 3.11+** from [python.org](https://www.python.org/downloads/) — tick **"Add python.exe to PATH"**.
-2. Install **Ollama** from [ollama.com/download](https://ollama.com/download).
-3. Download/clone this repository, then double-click **`setup.bat`**. It installs the Python packages, creates `config.txt`, asks for your RAM size, and downloads the matching model. (Internet is needed for this first setup only.)
-4. Double-click **`run.bat`** and start talking or typing.
+1. Install **Python 3.11+** from [python.org](https://www.python.org/downloads/) — tick **"Add python.exe to PATH"**. (This is the only manual install; everything else is automatic.)
+2. Download/clone this repository and double-click **`run.bat`** — the Faizi GUI opens.
+3. Open the **Setup** screen in the sidebar and click **"Sab setup karo (ek click)"**. Faizi itself installs the Python packages, downloads and installs Ollama (official installer, after your confirmation), downloads the AI model that fits your RAM, prepares the Whisper voice model, and writes `config.txt` — all with a progress bar and log. Internet is needed for this first setup only.
+4. Go back to **Chat** and start talking or typing.
 
-Something not working? Run **`check.bat`** — it verifies Python, packages, Ollama, models, and config, and tells you what to fix.
-
-> The first time you press **Mic**, the Whisper speech model (~150 MB for `base`) downloads once. After that, voice input is fully offline too.
+Prefer the terminal? `setup.bat` still works as an alternative, and `check.bat` verifies Python, packages, Ollama, models, and config.
 
 ## Usage examples
 

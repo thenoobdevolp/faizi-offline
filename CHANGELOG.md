@@ -3,7 +3,22 @@
 All notable changes to Faizi Offline are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-30
+
+### Added
+- Full graphical interface: sidebar navigation, chat bubbles, quick-command
+  buttons, settings toggles, status indicator, and a custom confirmation
+  dialog.
+- One-click setup inside the GUI (`setup_manager.py`): live checklist for
+  Python, packages, Ollama, AI model, voice model, and microphone; installs
+  packages, downloads/installs Ollama (official installer, after
+  confirmation), pulls the RAM-appropriate model with progress, prepares the
+  Whisper voice model, and writes `config.txt` — no separate setup scripts.
+- GUI screenshots in the README (`docs/gui-chat.png`, `docs/gui-setup.png`)
+  and an audio troubleshooting guide (`docs/audio-troubleshooting.md`).
+- Setup-manager unit tests (22 tests total).
+
+## [0.1.0] - 2026-12-30
 
 ### Added
 - Repository prepared for open-source release: English README, MIT license,
@@ -22,8 +37,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Notes are never overwritten; a numbered copy is created instead.
 - The LLM action list is capped at 10 actions per reply.
 - GUI worker thread always releases the busy state, even on errors.
-
-## [0.1.0] - Unreleased (early testing)
 
 First packaged version of Faizi Offline:
 
