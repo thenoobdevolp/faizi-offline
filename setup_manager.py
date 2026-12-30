@@ -80,7 +80,7 @@ def mic_names():
         return []
 
 
-def check_all():
+def check_all(lang="ur"):
     """Setup checklist: [{key, label, ok, detail}, ...] GUI ke liye."""
     running, model_ok, model = brain.ollama_status()
     core_missing = [name for mod, name in CORE_PACKAGES.items()
@@ -88,6 +88,32 @@ def check_all():
     voice_missing = [name for mod, name in VOICE_PACKAGES.items()
                      if not _installed(mod)]
     mics = mic_names()
+    if lang == "en":
+        return [
+            {"key": "python", "label": "Python",
+             "ok": sys.version_info >= (3, 11),
+             "detail": f"{sys.version_info.major}.{sys.version_info.minor} running"},
+            {"key": "core", "label": "Core packages",
+             "ok": not core_missing,
+             "detail": "all installed" if not core_missing
+                       else "missing: " + ", ".join(core_missing)},
+            {"key": "voice", "label": "Voice packages (mic + Whisper)",
+             "ok": not voice_missing,
+             "detail": "all installed" if not voice_missing
+                       else "missing: " + ", ".join(voice_missing)},
+            {"key": "ollama", "label": "Ollama (offline brain)",
+             "ok": running,
+             "detail": "running" if running else
+                       ("installed, not running" if ollama_exe()
+                        else "not installed - setup will download it")},
+            {"key": "model", "label": f"AI model ({model})",
+             "ok": model_ok,
+             "detail": "downloaded" if model_ok else "download pending"},
+            {"key": "mic", "label": "Microphone",
+             "ok": bool(mics),
+             "detail": mics[0] if mics else
+                       "no mic found (typing still works)"},
+        ]
     return [
         {"key": "python", "label": "Python",
          "ok": sys.version_info >= (3, 11),
@@ -281,7 +307,7 @@ def download_whisper(log, percent):
             "Pehli dafa Mic dabane par khud ho jayega.")
 
 
-def run_full_setup(log, percent, confirm):
+def run_full_setup(log, percent, confirm, lang="ur"):
     """Poora setup ek click mein. log(text), percent(0-100, text),
     confirm(sawal) -> bool. Aakhir mein summary lines ki list."""
     model = recommended_model()
@@ -293,4 +319,4 @@ def run_full_setup(log, percent, confirm):
     pull_model(model, log, percent)
     download_whisper(log, percent)
     percent(100, "Setup mukammal! Ab internet band karke bhi Faizi chalega.")
-    return check_all()
+    return check_all(lang)

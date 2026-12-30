@@ -26,7 +26,7 @@ else:
     BASE = Path(__file__).resolve().parent
 
 SYSTEM_PROMPT = """Tum Faizi ho, user ke personal PC assistant, Jarvis ki tarah.
-Roman Urdu ya English mein jawab do, jis zuban mein user bole.
+User jis zuban mein bole, usi zuban mein jawab do (English, Roman Urdu, Urdu, Hindi, Punjabi, Arabic, Spanish, French, German, aur baqi zubanein bhi).
 Jawab chhota aur seedha rakho.
 
 Tum PC control kar sakte ho. Har jawab SIRF is JSON format mein do, aur kuch nahi:
@@ -266,8 +266,15 @@ def ask(user_text, history=None):
                 "actions": [], "source": "ollama"}
 
 
-def status_line():
+def status_line(lang="ur"):
     running, installed, model = ollama_status()
+    if lang == "en":
+        if running and installed:
+            return f"Offline mode: {model} (on your PC, no API key)"
+        if running:
+            return f"Ollama is running, download the model: ollama pull {model}"
+        return ("Ollama is off - open Ollama from the Start menu "
+                "(basic commands still work)")
     if running and installed:
         return f"Offline mode: {model} (tumhare PC par, koi API key nahi)"
     if running:

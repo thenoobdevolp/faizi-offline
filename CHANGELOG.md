@@ -3,6 +3,20 @@
 All notable changes to Faizi Offline are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.0] - 2026-12-30
+
+### Added
+- Unique anime GUI: neon theme with a chibi anime character who blinks,
+  bobs, and changes expression with state (ready / thinking / listening).
+- Character customization screen: hair color/style (spiky, long, cap, cat
+  ears), eye color, skin tone, outfit color, accessory (headset, glasses,
+  star), and presets (Neon, Sakura, Cyber, Neko); saved to `config.txt`.
+- 18 interface languages with English as the default (`i18n.py`): English,
+  Roman Urdu, Urdu, Hindi, Punjabi, Arabic, Bengali, Indonesian, Spanish,
+  French, German, Portuguese, Russian, Turkish, Chinese, Japanese, Korean,
+  Italian. Voice-recognition language follows the selection, and the model
+  is instructed to reply in the user's language.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added
