@@ -3,6 +3,27 @@
 All notable changes to Faizi Offline are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.0] - 2026-12-30
+
+### Added
+- Jarvis/MJ-style dark orange HUD interface with live CPU/RAM/time
+  telemetry.
+- 5 proper Japanese anime characters (2 male, 3 female) in `assets/`,
+  selectable on the Character screen and saved to `config.txt`.
+- Study/Focus mode (`focus_guard.py`): 25-minute Pomodoro timer, active
+  window watching during focus mode only, escalating spoken warnings on
+  distractions (YouTube, social media, games, ...), optional strict mode
+  that closes the distraction window after three warnings.
+- Screen vision: Screen button / "screen par kya hai" sends a screenshot
+  to a local Ollama vision model (`qwen2.5vl:3b`) and answers about the
+  screen; the vision model downloads during one-click setup.
+- Assignment-help and screen quick commands; focus/i18n unit tests
+  (24 tests total).
+
+### Changed
+- Replaced the drawn chibi character and color customization with the
+  anime character selector.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

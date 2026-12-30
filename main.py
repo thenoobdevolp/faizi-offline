@@ -17,22 +17,23 @@ import tkinter as tk
 from tkinter import scrolledtext
 
 import brain
+import focus_guard
 import i18n
 import pc_control
 import setup_manager
 
-BG = "#14092e"          # deep anime-night indigo
-SIDEBAR = "#1b0f3d"
-PANEL = "#241452"
-PANEL2 = "#2e1a66"
-PINK = "#ff5da2"
-CYAN = "#37e6ff"
-VIOLET = "#8b5cf6"
+BG = "#070403"          # deep anime-night indigo
+SIDEBAR = "#0d0603"
+PANEL = "#1a0d05"
+PANEL2 = "#2a1408"
+PINK = "#ff6a00"
+CYAN = "#ffb347"
+VIOLET = "#ff3d00"
 GREEN = "#34d399"
 AMBER = "#fbbf24"
 RED = "#fb7185"
-TEXT = "#f3efff"
-MUTED = "#b3a6e0"
+TEXT = "#fff3e6"
+MUTED = "#c99a76"
 FONT = "Segoe UI"
 
 QUICK_COMMANDS = [
@@ -40,7 +41,16 @@ QUICK_COMMANDS = [
     ("🌐 Open Chrome", "open chrome"),
     ("🕐 What time is it", "what time is it"),
     ("📁 Downloads", "open downloads"),
-    ("🔊 Volume up", "volume up"),
+    ("👁 See my screen", "screen par kya hai, dekho"),
+    ("📚 Assignment help", "mujhe assignment mein madad chahiye"),
+]
+
+CHARACTERS = [
+    ("faizi-boy.jpg", "Faizi ♂"),
+    ("sakura-girl.jpg", "Sakura ♀"),
+    ("cyber-boy.jpg", "Cyber ♂"),
+    ("neko-girl.jpg", "Neko ♀"),
+    ("yuki-girl.jpg", "Yuki ♀"),
 ]
 
 HAIR_COLORS = ["#8b5cf6", "#37e6ff", "#ff5da2", "#fbbf24", "#34d399",
@@ -103,6 +113,17 @@ class FaiziApp:
             value = config.get(f"CHAR_{key.upper()}", "").strip()
             if value:
                 self.char[key] = value
+        self.char_image = config.get("CHAR_IMAGE", "faizi-boy.jpg").strip() \
+            or "faizi-boy.jpg"
+        if self.char_image not in [c[0] for c in CHARACTERS]:
+            self.char_image = "faizi-boy.jpg"
+        self.focus_on = False
+        self.focus_strict = tk.BooleanVar(value=False)
+        self.focus_started = None
+        self.focus_warnings = 0
+        self._last_focus_check = 0
+        self._last_telemetry = 0
+        self._images = []
 
         root.title("Faizi — Offline Anime Assistant")
         root.geometry("1040x730")
@@ -151,9 +172,9 @@ class FaiziApp:
         bar.pack(side="left", fill="y")
         bar.pack_propagate(False)
 
-        self.char_canvas = tk.Canvas(bar, width=158, height=158,
-                                     bg=SIDEBAR, highlightthickness=0)
-        self.char_canvas.pack(pady=(10, 0))
+        self.char_label = tk.Label(bar, bg=SIDEBAR, bd=0)
+        self.char_label.pack(pady=(10, 0))
+        self._set_sidebar_image()
         tk.Label(bar, text="FAIZI", font=(FONT, 18, "bold"), fg=PINK,
                  bg=SIDEBAR).pack()
         tk.Label(bar, text=self.t("subtitle"), font=(FONT, 9), fg=MUTED,
@@ -192,6 +213,22 @@ class FaiziApp:
                            activeforeground=TEXT, font=(FONT, 10),
                            command=cmd).pack(anchor="w", padx=14, pady=1)
 
+        tk.Label(bar, text="STUDY / FOCUS MODE", font=(FONT, 8, "bold"),
+                 fg=MUTED, bg=SIDEBAR).pack(anchor="w", padx=16, pady=(8, 2))
+        self.focus_btn = tk.Button(
+            bar, text="▶ Start Focus (25 min)", font=(FONT, 10, "bold"),
+            fg=TEXT, bg=PANEL, activebackground=PINK, relief="flat",
+            padx=10, pady=5, command=self._toggle_focus)
+        self.focus_btn.pack(fill="x", padx=14, pady=2)
+        tk.Checkbutton(bar, text="Strict: distraction band kar do",
+                       variable=self.focus_strict, fg=TEXT, bg=SIDEBAR,
+                       selectcolor=PANEL, activebackground=SIDEBAR,
+                       activeforeground=TEXT, font=(FONT, 9)
+                       ).pack(anchor="w", padx=14)
+        self.focus_timer = tk.Label(bar, text="", font=(FONT, 10, "bold"),
+                                    fg=CYAN, bg=SIDEBAR)
+        self.focus_timer.pack(anchor="w", padx=16)
+
         tk.Label(bar, text=self.t("quick"), font=(FONT, 8, "bold"),
                  fg=MUTED, bg=SIDEBAR).pack(anchor="w", padx=16, pady=(8, 4))
         for label, command in QUICK_COMMANDS:
@@ -219,7 +256,7 @@ class FaiziApp:
         frame.pack(fill="both", expand=True)
         for btn in (self.nav_chat, self.nav_setup, self.nav_char):
             btn.configure(bg=PANEL, fg=TEXT)
-        active_btn.configure(bg=PINK, fg="#2b0a1a")
+        active_btn.configure(bg=PINK, fg="#2b1400")
 
     def show_chat(self):
         self.screen = "chat"
@@ -249,242 +286,131 @@ class FaiziApp:
 
     # ------------------------------------------------------------ character
     def _animate(self):
-        """Character blink + halka bob; state ke hisaab se expression."""
+        """HUD telemetry (CPU/RAM/time) aur focus-mode check."""
         try:
-            bob = int(3 * math.sin(time.time() * 2.2))
-            blink = (time.time() % 3.6) > 3.45
-            state = ("listening" if self.listening else
-                     "thinking" if self.busy else "ready")
-            self._draw_character(self.char_canvas, 158, bob, blink, state)
-            if self.screen == "character" and hasattr(self, "big_canvas"):
-                self._draw_character(self.big_canvas, 320, bob * 2, blink,
-                                     state)
+            if time.time() - self._last_telemetry > 2:
+                self._last_telemetry = time.time()
+                self._update_telemetry()
+            self._focus_tick()
         except tk.TclError:
             return
-        self.root.after(120, self._animate)
+        self.root.after(500, self._animate)
 
-    def _draw_character(self, cv, size, bob=0, blink=False, state="ready"):
-        """Chibi anime character canvas par banao. size = canvas width."""
-        cv.delete("all")
-        s = size / 190.0
-        cx = size / 2
-        cy = size / 2 + bob
-        hair, eyes = self.char["hair"], self.char["eyes"]
-        skin, outfit = self.char["skin"], self.char["outfit"]
-        style, accessory = self.char["style"], self.char["accessory"]
+    def _update_telemetry(self):
+        try:
+            import psutil
+            cpu = psutil.cpu_percent(interval=None)
+            ram = psutil.virtual_memory().percent
+            self.telemetry.configure(
+                text=f"CPU {cpu:.0f}%   RAM {ram:.0f}%   "
+                     f"{time.strftime('%I:%M %p')}")
+        except Exception:
+            pass
 
-        def X(v):
-            return cx + v * s
+    def _load_image(self, filename, size):
+        try:
+            from PIL import Image, ImageTk
+            path = brain.BASE / "assets" / filename
+            image = Image.open(path).convert("RGB").resize((size, size))
+            photo = ImageTk.PhotoImage(image)
+            self._images.append(photo)
+            return photo
+        except Exception:
+            return None
 
-        def Y(v):
-            return cy + v * s
-
-        # sparkles + glow ring
-        for dx, dy, r, col in ((-78, -70, 3, CYAN), (80, -58, 4, PINK),
-                               (-84, 30, 3, PINK), (84, 42, 3, CYAN),
-                               (62, -84, 2, AMBER), (-58, -86, 2, AMBER)):
-            cv.create_text(X(dx), Y(dy), text="✦", fill=col,
-                           font=(FONT, int(r * 4 * s) + 6))
-        cv.create_oval(X(-86), Y(-86), X(86), Y(86), outline=VIOLET,
-                       width=max(2, int(3 * s)))
-        cv.create_oval(X(-80), Y(-80), X(80), Y(80), outline=PINK,
-                       width=1, dash=(4, 6))
-
-        # long hair peeche
-        if style == "long":
-            cv.create_oval(X(-58), Y(-62), X(58), Y(78), fill=hair,
-                           outline="")
-        # body / hoodie
-        cv.create_polygon(X(-42), Y(88), X(-34), Y(48), X(34), Y(48),
-                          X(42), Y(88), fill=outfit, outline="")
-        cv.create_polygon(X(-14), Y(50), X(14), Y(50), X(0), Y(72),
-                          fill=PINK, outline="")
-        cv.create_text(X(0), Y(80), text="F", fill="#ffffff",
-                       font=(FONT, int(13 * s) + 4, "bold"))
-        # neck + face
-        cv.create_rectangle(X(-9), Y(34), X(9), Y(52), fill=skin, outline="")
-        cv.create_oval(X(-46), Y(-52), X(46), Y(48), fill=skin, outline="")
-        # ears
-        cv.create_oval(X(-52), Y(-8), X(-40), Y(14), fill=skin, outline="")
-        cv.create_oval(X(40), Y(-8), X(52), Y(14), fill=skin, outline="")
-
-        # hair styles
-        if style == "spiky":
-            spikes = [(-48, -18), (-52, -58), (-30, -42), (-26, -78),
-                      (-6, -52), (4, -84), (16, -54), (34, -76),
-                      (36, -44), (54, -56), (48, -16), (30, -34),
-                      (12, -26), (-8, -34), (-28, -26)]
-            cv.create_polygon(*[coord for x, y in spikes
-                                for coord in (X(x), Y(y))],
-                              fill=hair, outline="")
-        elif style == "long":
-            cv.create_arc(X(-50), Y(-66), X(50), Y(6), start=0, extent=180,
-                          fill=hair, outline="")
-            cv.create_polygon(X(-50), Y(-30), X(-18), Y(-44), X(-30), Y(-14),
-                              X(-6), Y(-40), X(4), Y(-16), X(24), Y(-42),
-                              X(38), Y(-18), X(50), Y(-34), X(50), Y(-52),
-                              X(-50), Y(-52), fill=hair, outline="")
-        elif style == "cap":
-            cv.create_arc(X(-48), Y(-70), X(48), Y(-6), start=0, extent=180,
-                          fill=hair, outline="")
-            cv.create_oval(X(-58), Y(-38), X(58), Y(-24), fill=hair,
-                           outline="")
-            cv.create_text(X(0), Y(-52), text="F", fill="#ffffff",
-                           font=(FONT, int(14 * s) + 4, "bold"))
-        elif style == "cat":
-            for sign in (-1, 1):
-                cv.create_polygon(X(sign * 44), Y(-34), X(sign * 50), Y(-76),
-                                  X(sign * 16), Y(-52), fill=hair,
-                                  outline="")
-                cv.create_polygon(X(sign * 40), Y(-42), X(sign * 44), Y(-64),
-                                  X(sign * 24), Y(-50), fill=PINK,
-                                  outline="")
-            cv.create_arc(X(-48), Y(-66), X(48), Y(2), start=0, extent=180,
-                          fill=hair, outline="")
-            cv.create_polygon(X(-48), Y(-28), X(-16), Y(-42), X(-26), Y(-14),
-                              X(0), Y(-38), X(14), Y(-14), X(34), Y(-40),
-                              X(48), Y(-26), X(48), Y(-50), X(-48), Y(-50),
-                              fill=hair, outline="")
-
-        # eyes (anime bade, chamak ke saath)
-        for sign in (-1, 1):
-            ex = sign * 19
-            if blink or state == "listening":
-                cv.create_arc(X(ex - 11), Y(-6), X(ex + 11), Y(12),
-                              start=200, extent=140, style="arc",
-                              outline="#241452", width=max(2, int(3 * s)))
-            else:
-                cv.create_oval(X(ex - 10), Y(-12), X(ex + 10), Y(14),
-                               fill="#ffffff", outline="")
-                cv.create_oval(X(ex - 7), Y(-9), X(ex + 7), Y(12),
-                               fill=eyes, outline="")
-                cv.create_oval(X(ex - 3.5), Y(-4), X(ex + 3.5), Y(8),
-                               fill="#14092e", outline="")
-                cv.create_oval(X(ex - 4), Y(-7), X(ex + 1), Y(-2),
-                               fill="#ffffff", outline="")
-                cv.create_oval(X(ex + 2), Y(4), X(ex + 5), Y(7),
-                               fill="#ffffff", outline="")
-            # eyelash / brow
-            cv.create_arc(X(ex - 12), Y(-16), X(ex + 12), Y(8), start=25,
-                          extent=130, style="arc", outline="#241452",
-                          width=max(2, int(3 * s)))
-        # nose, mouth, blush
-        cv.create_line(X(0), Y(12), X(-2), Y(18), fill="#d99a76",
-                       width=max(1, int(2 * s)))
-        if state == "thinking":
-            cv.create_oval(X(-5), Y(24), X(5), Y(34), fill="#b3546e",
-                           outline="")
-        elif state == "listening":
-            cv.create_arc(X(-12), Y(16), X(12), Y(38), start=200,
-                          extent=140, style="arc", outline="#b3546e",
-                          width=max(2, int(3 * s)))
-        else:
-            cv.create_arc(X(-11), Y(14), X(11), Y(36), start=200,
-                          extent=140, style="arc", outline="#b3546e",
-                          width=max(2, int(3 * s)))
-        for sign in (-1, 1):
-            cv.create_oval(X(sign * 38 - 9), Y(12), X(sign * 38 + 9), Y(22),
-                           fill="#ffb3cd", outline="")
-
-        # accessories
-        if accessory == "headset":
-            cv.create_arc(X(-54), Y(-58), X(54), Y(30), start=0, extent=180,
-                          style="arc", outline=CYAN,
-                          width=max(3, int(6 * s)))
-            for sign in (-1, 1):
-                cv.create_oval(X(sign * 54 - 8), Y(-16), X(sign * 54 + 8),
-                               Y(16), fill=PANEL2, outline=CYAN,
-                               width=max(2, int(2 * s)))
-            cv.create_line(X(52), Y(14), X(30), Y(34), fill=CYAN,
-                           width=max(2, int(3 * s)))
-            cv.create_oval(X(24), Y(30), X(36), Y(42), fill=PINK,
-                           outline="")
-        elif accessory == "glasses":
-            for sign in (-1, 1):
-                cv.create_oval(X(sign * 19 - 16), Y(-16), X(sign * 19 + 16),
-                               Y(18), outline="#241452",
-                               width=max(2, int(3 * s)))
-            cv.create_line(X(-3), Y(-2), X(3), Y(-2), fill="#241452",
-                           width=max(2, int(3 * s)))
-        elif accessory == "star":
-            cv.create_text(X(38), Y(-46), text="★", fill=AMBER,
-                           font=(FONT, int(22 * s) + 6, "bold"))
+    def _set_sidebar_image(self):
+        photo = self._load_image(self.char_image, 156)
+        if photo:
+            self.char_label.configure(image=photo)
 
     def _build_character(self, frame):
-        tk.Label(frame, text="🎨  Customize Faizi",
+        tk.Label(frame, text="🎨  Choose your anime character",
                  font=(FONT, 16, "bold"), fg=TEXT, bg=BG
                  ).pack(anchor="w", padx=18, pady=(14, 2))
-        tk.Label(frame, text="Hair, eyes, skin, outfit, style aur accessory "
-                             "apne hisaab se badlo — sab save ho jata hai.",
-                 font=(FONT, 10), fg=MUTED, bg=BG).pack(anchor="w", padx=18)
+        tk.Label(frame, text="5 proper Japanese anime characters — "
+                             "2 male, 3 female. Jo pasand aye click karo, "
+                             "Faizi waisa hi ban jayega aur save ho jayega.",
+                 font=(FONT, 10), fg=MUTED, bg=BG, wraplength=720,
+                 justify="left").pack(anchor="w", padx=18)
 
         body = tk.Frame(frame, bg=BG)
-        body.pack(fill="both", expand=True, padx=18, pady=10)
-        self.big_canvas = tk.Canvas(body, width=320, height=320, bg=BG,
-                                    highlightthickness=0)
-        self.big_canvas.pack(side="left", padx=(0, 10))
+        body.pack(fill="both", expand=True, padx=18, pady=12)
+        self.big_label = tk.Label(body, bg=BG, bd=0)
+        self.big_label.pack(side="left", padx=(0, 16))
+        photo = self._load_image(self.char_image, 340)
+        if photo:
+            self.big_label.configure(image=photo)
 
-        options = tk.Frame(body, bg=BG)
-        options.pack(side="left", fill="both", expand=True)
-        self._swatch_row(options, "Hair color", "hair", HAIR_COLORS)
-        self._swatch_row(options, "Eye color", "eyes", EYE_COLORS)
-        self._swatch_row(options, "Skin tone", "skin", SKIN_TONES)
-        self._swatch_row(options, "Outfit color", "outfit", OUTFIT_COLORS)
-        self._choice_row(options, "Hair style", "style", HAIR_STYLES)
-        self._choice_row(options, "Accessory", "accessory", ACCESSORIES)
+        grid = tk.Frame(body, bg=BG)
+        grid.pack(side="left", anchor="n")
+        for index, (filename, name) in enumerate(CHARACTERS):
+            cell = tk.Frame(grid, bg=BG)
+            cell.grid(row=index // 3, column=index % 3, padx=6, pady=6)
+            thumb = self._load_image(filename, 118)
+            btn = tk.Button(cell, image=thumb, bg=BG, relief="flat", bd=0,
+                            activebackground=BG,
+                            command=lambda f=filename: self._choose_character(f))
+            btn.pack()
+            tk.Label(cell, text=name + ("  ✓" if filename == self.char_image
+                                        else ""),
+                     font=(FONT, 10, "bold"),
+                     fg=PINK if filename == self.char_image else TEXT,
+                     bg=BG).pack(pady=(2, 0))
 
-        presets = tk.Frame(options, bg=BG)
-        presets.pack(anchor="w", pady=(14, 0))
-        tk.Label(presets, text="Presets:", font=(FONT, 10, "bold"),
-                 fg=TEXT, bg=BG).pack(side="left", padx=(0, 8))
-        for name, preset in (
-                ("Neon", dict(CHAR_DEFAULTS)),
-                ("Sakura", {"hair": "#ff5da2", "eyes": "#ff5da2",
-                            "skin": "#ffe3d3", "outfit": "#ff5da2",
-                            "style": "long", "accessory": "star"}),
-                ("Cyber", {"hair": "#37e6ff", "eyes": "#37e6ff",
-                           "skin": "#f1c27d", "outfit": "#1f2430",
-                           "style": "cap", "accessory": "headset"}),
-                ("Neko", {"hair": "#fbbf24", "eyes": "#34d399",
-                          "skin": "#ffd7ba", "outfit": "#10b981",
-                          "style": "cat", "accessory": "glasses"})):
-            tk.Button(presets, text=name, font=(FONT, 10, "bold"), fg=TEXT,
-                      bg=PANEL, activebackground=PINK, relief="flat",
-                      padx=12, pady=5,
-                      command=lambda p=preset: self._apply_char(p)
-                      ).pack(side="left", padx=3)
+    def _choose_character(self, filename):
+        self.char_image = filename
+        save_config_values({"CHAR_IMAGE": filename})
+        self._build_all()
 
-    def _swatch_row(self, parent, label, key, colors):
-        row = tk.Frame(parent, bg=BG)
-        row.pack(anchor="w", pady=5)
-        tk.Label(row, text=label, font=(FONT, 10, "bold"), fg=TEXT, bg=BG,
-                 width=13, anchor="w").pack(side="left")
-        for color in colors:
-            tk.Button(row, bg=color, activebackground=color, relief="flat",
-                      width=3, height=1, bd=0,
-                      command=lambda c=color: self._set_char(key, c)
-                      ).pack(side="left", padx=2)
+    # ------------------------------------------------------------ focus mode
+    def _toggle_focus(self):
+        self.focus_on = not self.focus_on
+        if self.focus_on:
+            self.focus_started = time.time()
+            self.focus_warnings = 0
+            self.focus_btn.configure(text="⏹ Stop Focus", bg=PINK,
+                                     fg="#2b1400")
+            self.say("sys", "🎯 Focus mode ON — 25 minute parhai. "
+                            "Distraction khola to main pakar lunga!")
+            self._speak("Focus mode on. Ab parhai karo, main dekh raha hun.")
+        else:
+            self.focus_btn.configure(text="▶ Start Focus (25 min)", bg=PANEL,
+                                     fg=TEXT)
+            self.focus_timer.configure(text="")
+            self.say("sys", "Focus mode OFF kar diya.")
 
-    def _choice_row(self, parent, label, key, choices):
-        row = tk.Frame(parent, bg=BG)
-        row.pack(anchor="w", pady=5)
-        tk.Label(row, text=label, font=(FONT, 10, "bold"), fg=TEXT, bg=BG,
-                 width=13, anchor="w").pack(side="left")
-        for choice in choices:
-            tk.Button(row, text=choice.title(), font=(FONT, 10), fg=TEXT,
-                      bg=PANEL, activebackground=PINK, relief="flat",
-                      padx=10, pady=4,
-                      command=lambda c=choice: self._set_char(key, c)
-                      ).pack(side="left", padx=2)
-
-    def _set_char(self, key, value):
-        self.char[key] = value
-        save_config_values({f"CHAR_{key.upper()}": value})
-
-    def _apply_char(self, preset):
-        self.char.update(preset)
-        save_config_values({f"CHAR_{k.upper()}": v
-                            for k, v in preset.items()})
+    def _focus_tick(self):
+        if not self.focus_on:
+            return
+        elapsed = int(time.time() - self.focus_started)
+        remaining = max(0, 25 * 60 - elapsed)
+        self.focus_timer.configure(
+            text=f"⏳ {remaining // 60:02d}:{remaining % 60:02d}  "
+                 f"warnings: {self.focus_warnings}")
+        if remaining == 0:
+            self._toggle_focus()
+            self.say("faizi", "🎉 25 minute focus mukammal! "
+                              "Ab 5 minute break le lo.")
+            self._speak("Focus mukammal. Break le lo.")
+            return
+        if time.time() - self._last_focus_check < 5:
+            return
+        self._last_focus_check = time.time()
+        title = focus_guard.active_window_title()
+        if focus_guard.classify_window(title) != "distraction":
+            return
+        self.focus_warnings += 1
+        index = min(self.focus_warnings, len(focus_guard.WARNINGS)) - 1
+        short = title.split("-")[0].strip()[:40] or "distraction"
+        warning = focus_guard.WARNINGS[index].format(title=short)
+        self.say("faizi", "⚠ " + warning)
+        self._speak(warning)
+        self._set_pill("Focus!", RED)
+        if self.focus_warnings >= 3 and self.focus_strict.get():
+            if focus_guard.close_active_window():
+                self.say("sys", "Strict mode: distraction window band "
+                                "kar di.")
+            self.focus_warnings = 0
 
     # ------------------------------------------------------------ chat UI
     def _build_chat(self, frame):
@@ -501,6 +427,10 @@ class FaiziApp:
                   relief="flat", padx=10, pady=3,
                   command=self._clear_chat).pack(side="right", padx=(0, 8))
 
+        self.telemetry = tk.Label(frame, text="CPU --  RAM --",
+                                  font=("Consolas", 9, "bold"), fg=CYAN,
+                                  bg=BG, anchor="e")
+        self.telemetry.pack(fill="x", padx=18)
         self.status = tk.Label(frame, text=self.t("checking"),
                                font=(FONT, 9), fg=MUTED, bg=BG, anchor="w")
         self.status.pack(fill="x", padx=18)
@@ -520,7 +450,7 @@ class FaiziApp:
         self.chat.tag_config("you_label", foreground=PINK,
                              font=(FONT, 8, "bold"), justify="right",
                              rmargin=14, spacing1=8)
-        self.chat.tag_config("you", foreground=TEXT, background="#4a1030",
+        self.chat.tag_config("you", foreground=TEXT, background="#3d1a05",
                              justify="right", rmargin=14, lmargin1=180,
                              lmargin2=180, spacing1=4, spacing3=10)
         self.chat.tag_config("faizi_label", foreground=CYAN,
@@ -543,6 +473,11 @@ class FaiziApp:
         self.entry.bind("<FocusIn>", self._entry_focus_in)
         self.entry.bind("<FocusOut>", self._entry_focus_out)
         self.entry.bind("<Return>", lambda _e: self.send())
+        tk.Button(bottom, text="👁 Screen", font=(FONT, 11, "bold"),
+                  bg=PANEL2, fg=CYAN, activebackground=PANEL, relief="flat",
+                  padx=12, pady=7,
+                  command=lambda: self.send("screen par kya hai, dekho")
+                  ).pack(side="left", padx=(0, 6))
         self.mic_btn = tk.Button(bottom, text=self.t("mic"),
                                  font=(FONT, 11, "bold"), bg=PANEL2, fg=CYAN,
                                  activebackground=PANEL, relief="flat",
@@ -550,7 +485,7 @@ class FaiziApp:
         self.mic_btn.pack(side="left", padx=(0, 6))
         self.send_btn = tk.Button(bottom, text=self.t("send"),
                                   font=(FONT, 11, "bold"), bg=PINK,
-                                  fg="#2b0a1a", activebackground="#ff8fbc",
+                                  fg="#2b1400", activebackground="#ff8fbc",
                                   relief="flat", padx=16, pady=7,
                                   command=self.send)
         self.send_btn.pack(side="left")
@@ -602,7 +537,28 @@ class FaiziApp:
         self.busy = True
         self._set_pill(self.t("thinking"), AMBER)
         self.status.configure(text=self.t("thinking"))
-        threading.Thread(target=self._work, args=(text,), daemon=True).start()
+        low = text.lower()
+        if "screen" in low and any(w in low for w in
+                                   ("dekho", "kya", "what", "see", "look",
+                                    "error", "samjhao", "explain")):
+            threading.Thread(target=self._work_screen, args=(text,),
+                             daemon=True).start()
+        else:
+            threading.Thread(target=self._work, args=(text,),
+                             daemon=True).start()
+
+    def _work_screen(self, question):
+        try:
+            reply = brain.ask_screen(question)
+            self.history.append(("user", question))
+            self.history.append(("assistant", reply))
+            self.history = self.history[-20:]
+            self.events.put(("reply", reply))
+        except Exception as exc:
+            self.events.put(("sys", f"Screen nahi dekh saka: {exc}"))
+        finally:
+            self.events.put(("done",
+                             brain.status_line(i18n.status_lang(self.lang))))
 
     def _work(self, user_text):
         try:
@@ -650,7 +606,7 @@ class FaiziApp:
                   bg=PANEL2, relief="flat", padx=14, pady=7,
                   command=lambda: close(False)).pack(side="left")
         tk.Button(row, text=self.t("yes"), font=(FONT, 11, "bold"),
-                  fg="#2b0a1a", bg=PINK, relief="flat", padx=14, pady=7,
+                  fg="#2b1400", bg=PINK, relief="flat", padx=14, pady=7,
                   command=lambda: close(True)).pack(side="right")
         win.protocol("WM_DELETE_WINDOW", lambda: close(False))
         self.root.wait_window(win)
@@ -721,7 +677,7 @@ class FaiziApp:
 
         self.setup_btn = tk.Button(
             frame, text=self.t("setup_btn"), font=(FONT, 13, "bold"),
-            bg=PINK, fg="#2b0a1a", activebackground="#ff8fbc", relief="flat",
+            bg=PINK, fg="#2b1400", activebackground="#ff8fbc", relief="flat",
             pady=10, command=self._start_setup)
         self.setup_btn.pack(fill="x", padx=18, pady=(2, 10))
 

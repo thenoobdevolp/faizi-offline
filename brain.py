@@ -280,3 +280,48 @@ def status_line(lang="ur"):
     if running:
         return f"Ollama chal raha hai, model download karo: ollama pull {model}"
     return "Ollama band hai - Start menu se Ollama kholo (basic commands phir bhi chalengi)"
+
+
+VISION_MODEL_DEFAULT = "qwen2.5vl:3b"
+
+
+def vision_model(config=None):
+    config = config if config is not None else load_config()
+    return (config.get("VISION_MODEL") or "").strip() or VISION_MODEL_DEFAULT
+
+
+def ask_screen(question):
+    """Screenshot le kar local vision model se screen samjho.
+    Screenshot sirf tumhare PC par rehta hai, kahin upload nahi hota."""
+    import base64
+    import io
+
+    import requests
+    from PIL import ImageGrab
+
+    image = ImageGrab.grab()
+    image.thumbnail((1280, 1280))
+    buffer = io.BytesIO()
+    image.convert("RGB").save(buffer, format="JPEG", quality=80)
+    encoded = base64.b64encode(buffer.getvalue()).decode()
+    _model, url = ollama_settings()
+    model = vision_model()
+    prompt = (question or "Meri screen par kya hai?").strip()
+    r = requests.post(url + "/api/chat", timeout=300, json={
+        "model": model,
+        "messages": [{
+            "role": "user",
+            "content": ("Tum Faizi ho, user ke PC assistant. Ye us ki screen "
+                        "ka screenshot hai. User ke sawal ka jawab usi zuban "
+                        "mein do jis mein sawal hai. Jawab chhota aur "
+                        f"madadgaar rakho.\nSawal: {prompt}"),
+            "images": [encoded],
+        }],
+        "stream": False,
+    })
+    if r.status_code == 404:
+        raise RuntimeError(
+            f"Vision model ({model}) download nahi hai. Setup screen se "
+            "ek click setup chalao, woh khud download kar lega.")
+    r.raise_for_status()
+    return r.json()["message"]["content"].strip()

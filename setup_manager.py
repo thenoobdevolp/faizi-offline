@@ -317,6 +317,30 @@ def run_full_setup(log, percent, confirm, lang="ur"):
     log("config.txt bana di hai.")
     ensure_ollama(log, percent, confirm)
     pull_model(model, log, percent)
+    download_vision(log, percent)
     download_whisper(log, percent)
     percent(100, "Setup mukammal! Ab internet band karke bhi Faizi chalega.")
     return check_all(lang)
+
+
+def download_vision(log, percent):
+    """Screen dekhne wala vision model (qwen2.5vl:3b) pehle se download."""
+    percent(86, "Vision model (screen dekhne ke liye) tayyar kar raha hun...")
+    try:
+        import requests
+        model = brain.vision_model()
+        _m, url = brain.ollama_settings()
+        with requests.post(url + "/api/pull", json={"model": model},
+                           stream=True, timeout=3600) as r:
+            r.raise_for_status()
+            for raw in r.iter_lines():
+                if not raw:
+                    continue
+                status, pct = parse_pull_line(raw.decode("utf-8", "replace"))
+                if pct is not None:
+                    percent(86 + int(6 * pct / 100),
+                            f"Vision model download: {pct}%")
+        log("Vision model tayyar hai — ab Faizi screen dekh sakta hai.")
+    except Exception as exc:
+        log(f"Vision model abhi download nahi hua ({exc}). "
+            "Screen wala feature baad mein setup ho jayega.")

@@ -170,3 +170,24 @@ class TestSetupManager(unittest.TestCase):
         for check in checks:
             self.assertIn("ok", check)
             self.assertIn("detail", check)
+
+
+class TestFocusGuard(unittest.TestCase):
+    def test_classify(self):
+        import focus_guard
+        self.assertEqual(
+            focus_guard.classify_window("Funny video - YouTube - Chrome"),
+            "distraction")
+        self.assertEqual(
+            focus_guard.classify_window("notes.pdf - Adobe Acrobat"),
+            "study")
+        self.assertEqual(focus_guard.classify_window("Untitled"), "unknown")
+
+
+class TestI18n(unittest.TestCase):
+    def test_english_default_and_fallback(self):
+        import i18n
+        self.assertEqual(i18n.get("en", "ready"), "Ready")
+        self.assertEqual(i18n.get("ur-roman", "ready"), "Ready")
+        self.assertTrue(i18n.get("ja", "setup_desc"))  # English fallback
+        self.assertEqual(len(i18n.LANGUAGES), 18)
