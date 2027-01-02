@@ -8,6 +8,13 @@ Faizi listens (or reads what you type), understands commands in **English and Ro
 
 ![Faizi Offline](docs/social-preview.png)
 
+<p align="center">
+  <img src="docs/faiznova-logo.jpg" width="90" alt="Faiznova Technologies logo">
+</p>
+
+<p align="center"><strong>Built by <a href="https://faiznova.pages.dev">Faiznova Technologies</a></strong> — we build websites, apps &amp; AI projects.<br>
+Faizi is an AI project of Faiznova Technologies.</p>
+
 ![Faizi chat GUI](docs/gui-chat.png)
 
 ![Faizi one-click setup screen](docs/gui-setup.png)
@@ -135,3 +142,17 @@ tests/                Unit tests (unittest, no extra dependencies)
 ## License
 
 MIT — see [LICENSE](LICENSE). Copyright © 2026 Muhammad Faizan.
+
+
+---
+
+## About Faiznova Technologies
+
+**Faizi Offline is proudly built by [Faiznova Technologies](https://faiznova.pages.dev)**,
+a software house building premium websites, mobile apps and AI projects
+for clinics, salons, restaurants and businesses worldwide.
+
+- 🌐 Website: https://faiznova.pages.dev
+- ▶️ YouTube: https://www.youtube.com/@FaiznovaTechnologies
+- 💬 Reddit: https://www.reddit.com/user/FaiznovaTechnologies/
+- 🚀 Product Hunt: https://www.producthunt.com/@faiznovatechnologies
