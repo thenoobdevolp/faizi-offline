@@ -6,6 +6,8 @@ Faizi listens (or reads what you type), understands commands in **English and Ro
 
 > **Status: early / testing stage (v0.5.0).** Faizi is a young personal project being opened up for testing and feedback. Expect rough edges, especially around microphone setup and voice recognition on different hardware. Bug reports are very welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+![Faizi Offline](docs/social-preview.png)
+
 ![Faizi chat GUI](docs/gui-chat.png)
 
 ![Faizi one-click setup screen](docs/gui-setup.png)
